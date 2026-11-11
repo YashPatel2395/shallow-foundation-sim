@@ -172,6 +172,21 @@ body {
   border-top: 1px solid rgba(245,166,35,.22);
 }
 #task-metadata:empty { display: none; }
+#task-metadata.details-collapsed { display: none; }
+
+#task-details-toggle {
+  width: 100%;
+  border: 1px solid rgba(245,166,35,.35);
+  border-radius: 5px;
+  background: rgba(245,166,35,.09);
+  color: var(--amber);
+  padding: 6px 8px;
+  font-size: .7rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+#task-details-toggle:hover { background: rgba(245,166,35,.16); }
 
 .meta-section {
   background: rgba(255,255,255,.05);
@@ -265,6 +280,29 @@ body {
 }
 .cam-btn:hover { background: rgba(245,166,35,0.2); }
 
+#time-lapse-overlay {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 20px;
+  background: rgba(10,20,40,.84);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3);
+  font-size: .78rem;
+  font-weight: 700;
+  transition: background .45s, transform .35s, opacity .35s;
+}
+#time-lapse-overlay.hidden { display: none; }
+#time-lapse-overlay.transitioning { transform: scale(1.06); }
+#time-lapse-overlay.night { background: rgba(21,31,72,.94); }
+#time-lapse-icon { font-size: 1.2rem; }
+
 /* ══════════════════════════════════════ 3D LABELS ══ */
 #labels-3d {
   position: absolute;
@@ -298,6 +336,11 @@ body {
 .label-3d.insp-label.passed {
   background: rgba(39,174,96,0.9);
   border-color: #27ae60;
+}
+
+.label-3d.insp-label.failed {
+  background: rgba(192,57,43,0.92);
+  border-color: #e74c3c;
 }
 
 /* ══════════════════════════════════════ ACTION BAR ══ */

@@ -303,12 +303,17 @@
       <ul id="task-subtasks"></ul>
       <div id="task-why"></div>
       <div id="task-warning"></div>
-      <div id="task-metadata"></div>
+      <button id="task-details-toggle" type="button" aria-expanded="false">More lesson details ⌄</button>
+      <div id="task-metadata" class="details-collapsed"></div>
     </aside>
     <section id="center-col">
       <div id="scene">
         <div id="labels-3d"></div>
         <div id="info-popup-dock"></div>
+        <div id="time-lapse-overlay" class="hidden" aria-live="polite">
+          <span id="time-lapse-icon">☀️</span>
+          <span id="time-lapse-label">Curing Day 1</span>
+        </div>
         <div id="cam-controls">
           <button class="cam-btn" onclick="setCameraView('iso')">⬡ Iso</button>
           <button class="cam-btn" onclick="setCameraView('top')">⬆ Top</button>
