@@ -44,11 +44,11 @@ Each simulation defines:
 4. A `STEP_HANDLERS` array implementing each construction activity.
 5. Three.js builder functions that create the scene objects.
 
-## Shallow Foundation assessment model
+## Assessment model
 
-The Shallow Foundation module begins at 1,000 points. Incorrect or premature actions deduct points; correct completion does not raise the result above 1,000. Site preparation, excavation, formwork, reinforcement, concrete placement, curing, and backfilling contain recoverable error states.
+The Shallow Foundation and Driven Pile modules begin at 1,000 points. Incorrect or premature actions deduct points; correct completion does not raise the result above 1,000. Construction activities contain recoverable error states that explain the defect and required correction.
 
-Inspection values are deterministic. They are calculated from the learner's recorded construction actions rather than generated randomly. A result below 80% requires corrective work before the module continues.
+Inspection values are deterministic. They are calculated from the learner's recorded construction actions rather than generated randomly. Driven Pile results include layout, verticality, refusal, pile-cap concrete, formwork, reinforcement, and curing evidence. A result below 80% requires corrective work before the module continues.
 
 ## Development conventions
 
