@@ -59,6 +59,7 @@ Inspection values are deterministic. They are calculated from the learner's reco
 - Make incorrect actions recoverable and explain both the problem and the appropriate correction.
 - Do not use random values for assessment results.
 - Test mouse and touch interactions when adding hold controls.
+- Verify dashboard navigation, completion return paths, and simulation layout at both desktop and narrow mobile widths.
 
 ## Pre-change safety snapshot
 
