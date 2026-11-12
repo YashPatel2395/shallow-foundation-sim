@@ -46,9 +46,9 @@ Each simulation defines:
 
 ## Assessment model
 
-The Shallow Foundation and Driven Pile modules begin at 1,000 points. Incorrect or premature actions deduct points; correct completion does not raise the result above 1,000. Construction activities contain recoverable error states that explain the defect and required correction.
+The Shallow Foundation, Driven Pile, and Drilled Shaft modules begin at 1,000 points. Incorrect or premature actions deduct points; correct completion does not raise the result above 1,000. Construction activities contain recoverable error states that explain the defect and required correction.
 
-Inspection values are deterministic. They are calculated from the learner's recorded construction actions rather than generated randomly. Driven Pile results include layout, verticality, refusal, pile-cap concrete, formwork, reinforcement, and curing evidence. A result below 80% requires corrective work before the module continues.
+Inspection values are deterministic. They are calculated from the learner's recorded construction actions rather than generated randomly. Driven Pile results include layout, verticality, refusal, pile-cap concrete, formwork, reinforcement, and curing evidence. Drilled Shaft results include shaft depth, casing and bore stability, cage and tremie integrity, pile-cap concrete, rig setup, reinforcement, and curing evidence. A result below 80% requires corrective work before the module continues.
 
 ## Development conventions
 
