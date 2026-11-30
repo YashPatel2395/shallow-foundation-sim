@@ -18,7 +18,7 @@ export function createModel({ soil = 'loam', initialSaturation = 0.32, rainRate 
   const maxWater = preset.porosity * CELL_MM;
   const initial = clamp(config.initialSaturation * maxWater, minWater, maxWater);
   const water = Array(CELL_COUNT).fill(initial);
-  return { config, preset, water, time: 0, input: 0, runoff: 0, outflow: 0, initialStorage: water.reduce((a, b) => a + b, 0), lastRain: 0, lastInfiltration: 0, lastOutflow: 0 };
+  return { config, preset, water, time: 0, input: 0, runoff: 0, outflow: 0, initialStorage: water.reduce((a, b) => a + b, 0), lastRain: 0, lastInfiltration: 0, lastRunoff: 0, lastOutflow: 0 };
 }
 
 export function step(model, dt = STEP_HOURS) {
@@ -35,6 +35,7 @@ export function step(model, dt = STEP_HOURS) {
   model.runoff += rain - infiltration;
   model.lastRain = rain / dt;
   model.lastInfiltration = infiltration / dt;
+  model.lastRunoff = (rain - infiltration) / dt;
   let out = 0;
   for (let i = 0; i < water.length; i++) {
     const saturation = clamp(water[i] / max, 0, 1);
@@ -61,7 +62,7 @@ export function snapshot(model) {
   const top = saturation[0];
   const suctionIndex = Math.round(100 * Math.pow(1 - top, 1.6));
   const wetDepth = saturation.reduce((deepest, s, i) => s >= model.config.initialSaturation + 0.055 ? (i + 1) * CELL_MM : deepest, 0);
-  return { time: model.time, saturation, waterContent: saturation.map(s => s * preset.porosity), storage, input: model.input, runoff: model.runoff, outflow: model.outflow, error, rain: model.lastRain, infiltration: model.lastInfiltration, drainageRate: model.lastOutflow, top, suctionIndex, wetDepth };
+  return { time: model.time, saturation, waterContent: saturation.map(s => s * preset.porosity), storage, input: model.input, runoff: model.runoff, outflow: model.outflow, error, rain: model.lastRain, infiltration: model.lastInfiltration, runoffRate: model.lastRunoff, drainageRate: model.lastOutflow, top, suctionIndex, wetDepth };
 }
 
 export function run(config, totalHours = 4, sampleMinutes = 4) {

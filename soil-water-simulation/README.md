@@ -15,13 +15,13 @@ Open `http://localhost:8000/soil-water-simulation/`. No package install or inter
 ## Use
 
 1. Pick a soil type, rainfall intensity and duration, initial degree of saturation, and bottom boundary.
-2. Run or scrub the experiment. The 3D specimen, measurements, and charts all use the same model frames.
+2. Run or scrub the experiment. The 3D specimen, moisture tracers, wetting boundary, runoff, measurements, and charts all use the same model frames. The **Water paths** button hides or reveals the illustrative tracer layer.
 3. Switch among section, 3D overview, pore, and slope views. Drag to orbit and scroll to zoom; use the camera button to reset.
 4. Read the five guided concepts. Pin a run, change its settings, and compare the two experiments at the same time.
 
 ## Model scope
 
-The numerical model is a 1.6 m, 24-cell, vertical water balance with one-minute steps. It tracks rainfall, stored water, runoff, and free bottom drainage. Infiltration and drainage use simplified, illustrative rules; the sand, loam, and clay parameters have not been calibrated for a specific site. The suction display is a **relative teaching indicator**, not pressure in kPa. The pore and slope views are schematic. There is no groundwater pressure, shear-strength, or factor-of-safety calculation. Do not use the outputs for engineering design.
+The numerical model is a 1.6 m, 24-cell, vertical water balance with one-minute steps. It tracks rainfall, stored water, runoff, and free bottom drainage. Infiltration and drainage use simplified, illustrative rules; the sand, loam, and clay parameters have not been calibrated for a specific site. The suction display is a **relative teaching indicator**, not pressure in kPa. The blue water paths and surface beads are visual tracers tied to modeled infiltration, wetting depth, and runoff; they are not literal pore-scale flow paths. The pore and slope views are illustrative. There is no groundwater pressure, shear-strength, or factor-of-safety calculation. Do not use the outputs for engineering design.
 
 The model is deterministic and mass conserving. Run `node --test soil-water-simulation/tests/model.test.mjs` from the repository root to verify its main invariants and scenario behavior.
 
