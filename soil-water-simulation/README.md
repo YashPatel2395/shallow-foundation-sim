@@ -10,7 +10,7 @@ Double-click `index.html` to open it directly from disk. It also works from an H
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000/soil-water-simulation/`. No package install or internet connection is needed.
+Open `http://localhost:8000/`. No package install or internet connection is needed.
 
 ## Use
 
@@ -23,7 +23,7 @@ Open `http://localhost:8000/soil-water-simulation/`. No package install or inter
 
 The numerical model is a 1.6 m, 24-cell, vertical water balance with one-minute steps. It tracks rainfall, stored water, runoff, and free bottom drainage. Infiltration and drainage use simplified, illustrative rules; the sand, loam, and clay parameters have not been calibrated for a specific site. The suction display is a **relative teaching indicator**, not pressure in kPa. The reveal view is a softened 3D illustration of the model's depth-wise moisture state; it is not a pore-resolved fluid simulation. The pore lens shows representative dry/wet reference imagery driven by modeled surface saturation, not the exact spot beneath the lens. The slope view is conceptual. There is no groundwater pressure, shear-strength, or factor-of-safety calculation. Do not use the outputs for engineering design.
 
-The model is deterministic and mass conserving. Run `node --test soil-water-simulation/tests/model.test.mjs` from the repository root to verify its main invariants and scenario behavior.
+The model is deterministic and mass conserving. Run `node --test tests/model.test.mjs` from the repository root to verify its main invariants and scenario behavior.
 
 ## Files
 
@@ -37,7 +37,7 @@ The model is deterministic and mass conserving. Run `node --test soil-water-simu
 - `vendor/three.min.js`: local Three.js browser build
 - `PLAN.md`: full product and scientific review plan
 
-After changing a file in `src/` or `assets/`, run `python3 soil-water-simulation/tools/build_browser.py` from the repository root so direct-file users receive the update. The realistic soil, pore, and storm images are illustrative visual assets; they are not site photographs or model data. The pore view blends dry and wet reference images according to modeled surface saturation.
+After changing a file in `src/` or `assets/`, run `python3 tools/build_browser.py` from the repository root so direct-file users receive the update. The realistic soil, pore, and storm images are illustrative visual assets; they are not site photographs or model data. The pore view blends dry and wet reference images according to modeled surface saturation.
 
 ## Before a quantitative release
 
