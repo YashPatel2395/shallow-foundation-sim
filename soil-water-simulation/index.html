@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b24">
+  <title>Groundwater Lab | Rainfall & Unsaturated Soil</title>
+  <meta name="description" content="Explore how rainfall moves through unsaturated soil with an interactive 3D civil engineering simulation.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="light.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to simulation</a>
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="Foundation Construction Simulation Lab home"><span class="brand-mark">◈</span><span>GROUND<span class="brand-accent">WATER</span> LAB</span></a>
+    <div class="top-right"><span class="eyebrow">GEOTECHNICAL LEARNING STUDIO</span><span class="edition">INTERACTIVE / 01</span></div>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div><p class="kicker"><span class="pulse"></span> LIVE SOIL EXPERIMENT</p><h1>What happens beneath<br><em>the rain?</em></h1><p class="hero-copy">Watch water enter unsaturated soil. Explore pore spaces, compare soil types, and see why wetting matters to civil engineers.</p></div>
+      <div class="hero-index"><span>01 / 05</span><span>SOIL · WATER · AIR</span></div>
+    </section>
+    <div class="workspace">
+      <section class="scene-panel panel" aria-labelledby="scene-heading">
+        <div class="panel-heading"><div><span class="overline">INTERACTIVE SPECIMEN</span><h2 id="scene-heading">Below the surface</h2></div><span class="scene-status" id="scene-status">READY TO RUN</span></div>
+        <div class="view-tabs" role="group" aria-label="View mode"><button class="view-tab active" data-view="section" aria-pressed="true">Section</button><button class="view-tab" data-view="overview" aria-pressed="false">3D overview</button><button class="view-tab" data-view="pore" aria-pressed="false">Pore view</button><button class="view-tab" data-view="slope" aria-pressed="false">Slope</button></div>
+        <div class="viewport" id="viewport" role="img" aria-label="Interactive three dimensional cutaway of a soil specimen showing rainfall infiltration"><div id="three-container"></div><div class="viewport-top"><span class="viewport-badge" id="view-caption">SECTION / 1.6 M DEPTH</span><button id="reset-camera" class="icon-button" title="Reset camera" aria-label="Reset camera">↺</button></div><div class="depth-labels" aria-hidden="true"><span>0 m</span><span>0.4</span><span>0.8</span><span>1.2</span><span>1.6</span></div><div class="viewport-bottom"><span>DRAG TO ROTATE · SCROLL TO ZOOM</span><span id="time-overlay">00:00</span></div><div class="fallback" id="fallback" hidden>3D view unavailable. The charts and experiment controls remain usable.</div></div>
+        <div class="legend"><span><i class="key solid"></i>Soil solids</span><span><i class="key water"></i>Water-filled pores</span><span><i class="key air"></i>Air-filled pores</span><span><i class="key front"></i>Wetting zone</span></div>
+        <div class="transport"><button id="play" class="play-button" aria-label="Play simulation">▶ <span>Run experiment</span></button><button id="restart" class="transport-button" aria-label="Restart simulation">↺ Reset</button><label class="timeline-label" for="timeline">TIME <strong id="time-label">0:00</strong></label><input id="timeline" type="range" min="0" max="60" step="1" value="0" aria-label="Simulation time"><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+      </section>
+      <aside class="controls-panel panel" aria-labelledby="controls-heading"><div class="panel-heading"><div><span class="overline">EXPERIMENT SETUP</span><h2 id="controls-heading">Change the conditions</h2></div></div>
+        <div class="control-block"><label for="soil">SOIL TYPE <span class="info-tip" title="Illustrative presets, not site measurements">ⓘ</span></label><select id="soil"><option value="sand">Sand · fast drainage</option><option value="loam" selected>Loam · intermediate</option><option value="clay">Clay · slow drainage</option></select><p class="control-hint" id="soil-note">Intermediate pore sizes and drainage.</p></div>
+        <div class="control-block"><div class="control-row"><label for="rain">RAINFALL INTENSITY</label><output id="rain-value">36 mm/h</output></div><input id="rain" type="range" min="0" max="100" step="1" value="36"><div class="range-ends"><span>No rain</span><span>Heavy rain</span></div></div>
+        <div class="control-block"><div class="control-row"><label for="duration">STORM DURATION</label><output id="duration-value">2.0 h</output></div><input id="duration" type="range" min="0.5" max="4" step="0.5" value="2"><div class="range-ends"><span>Short</span><span>Long</span></div></div>
+        <div class="control-block"><div class="control-row"><label for="initial">INITIAL SATURATION</label><output id="initial-value">32%</output></div><input id="initial" type="range" min="15" max="80" step="1" value="32"><div class="range-ends"><span>Drier</span><span>Wetter</span></div></div>
+        <div class="control-block"><label for="drainage">BOTTOM BOUNDARY</label><select id="drainage"><option value="open">Free drainage</option><option value="closed">Impermeable layer</option></select><p class="control-hint">Controls whether water can exit beneath the 1.6 m specimen.</p></div>
+        <div class="preset-actions"><span class="overline">QUICK EXPERIMENTS</span><button data-preset="sandstorm">Sand vs storm <span>↗</span></button><button data-preset="claystorm">Clay vs storm <span>↗</span></button><button data-preset="wetstart">Already wet <span>↗</span></button></div>
+      </aside>
+      <section class="data-panel panel" aria-labelledby="data-heading"><div class="panel-heading"><div><span class="overline">LIVE MEASUREMENTS</span><h2 id="data-heading">Read the ground</h2></div><span class="unit-tag">ILLUSTRATIVE MODEL</span></div>
+        <div class="metric-grid"><div class="metric"><span>SURFACE SATURATION</span><strong id="metric-sat">32%</strong><small>Water-filled pore space</small></div><div class="metric"><span>WETTING DEPTH</span><strong id="metric-depth">0 cm</strong><small>Change from initial state</small></div><div class="metric"><span>INFILTRATION RATE</span><strong id="metric-infiltration">0 <sub>mm/h</sub></strong><small>Entering the soil</small></div><div class="metric"><span>SUCTION INDICATOR</span><strong id="metric-suction">54 <sub>/ 100</sub></strong><small>Relative, not kPa</small></div></div>
+        <div class="chart-grid"><div class="chart-card"><div class="chart-title"><strong>WATER WITH DEPTH</strong><span id="probe-label">Surface to 1.6 m</span></div><canvas id="depth-chart" height="200" role="img" aria-label="Chart of degree of saturation at each depth"></canvas><div class="chart-foot"><span>0% saturation</span><span>100%</span></div></div><div class="chart-card"><div class="chart-title"><strong>WHERE THE RAIN WENT</strong><span>cumulative · mm</span></div><canvas id="balance-chart" height="200" role="img" aria-label="Chart of rainfall, added storage, runoff, and outflow over time"></canvas><div class="chart-foot"><span><i class="dot total"></i>Rain</span><span><i class="dot stored"></i>Stored</span><span><i class="dot runoff"></i>Runoff</span><span><i class="dot drained"></i>Drained</span></div></div></div>
+        <div class="compare"><div><strong>COMPARE EXPERIMENTS</strong><p>Pin these settings, then change the controls to compare both runs at the same time.</p></div><button id="pin-run">Pin current run</button><button id="clear-pin" hidden>Clear</button></div><div id="comparison" class="comparison" hidden></div>
+        <div class="balance-line" id="balance-line">Rainfall is partitioned into storage, runoff, and drainage.</div>
+      </section>
+      <section class="learning-panel panel" aria-labelledby="learning-heading"><div class="panel-heading"><div><span class="overline">GUIDED EXPLORATION</span><h2 id="learning-heading">Make sense of it</h2></div><span class="lesson-count" id="lesson-count">01 / 05</span></div><div class="lesson-nav" role="group" aria-label="Lesson selector"><button data-lesson="0" class="active" aria-pressed="true">01</button><button data-lesson="1" aria-pressed="false">02</button><button data-lesson="2" aria-pressed="false">03</button><button data-lesson="3" aria-pressed="false">04</button><button data-lesson="4" aria-pressed="false">05</button></div><div class="lesson-content"><span class="lesson-category" id="lesson-category">THE THREE PHASES</span><h3 id="lesson-title">Soil is more than solids.</h3><p id="lesson-body">Between soil particles are pores. In unsaturated soil, some pore space contains water and the rest contains air. As rain enters, the water-filled fraction can increase.</p><div class="question-box"><span>TRY THIS</span><p id="lesson-prompt">Set initial saturation to 20%. Then increase it to 70%. What changes in the pore space?</p></div><p class="live-insight" id="live-insight" aria-live="polite">At this moment, about 32% of the modeled surface pore space is water-filled.</p></div><div class="lesson-actions"><button id="prev-lesson">← Previous</button><button id="next-lesson">Next concept →</button></div></section>
+    </div>
+    <section class="model-note"><div><span class="overline">MODEL TRANSPARENCY</span><h2>See the mechanism. Know the limits.</h2></div><p>This teaching model tracks water through a 1.6 m vertical column using fixed time steps and a simplified drainage rule. The 3D pore view is a scale illustration. Soil presets and the suction indicator are illustrative; the slope view is conceptual and does not predict failure or provide a design factor of safety.</p></section>
+  </main>
+  <footer><span>GROUNDWATER LAB · CIVIL ENGINEERING LEARNING</span><span>SOIL / WATER / AIR</span></footer>
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
