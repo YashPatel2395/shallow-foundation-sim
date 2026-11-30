@@ -25,7 +25,7 @@
         <div class="panel-heading"><div><span class="overline">INTERACTIVE SPECIMEN</span><h2 id="scene-heading">Below the surface</h2></div><span class="scene-status" id="scene-status">READY TO RUN</span></div>
         <div class="view-tabs" role="group" aria-label="View mode"><button class="view-tab active" data-view="section" aria-pressed="true">Section</button><button class="view-tab" data-view="overview" aria-pressed="false">3D overview</button><button class="view-tab" data-view="pore" aria-pressed="false">Pore view</button><button class="view-tab" data-view="slope" aria-pressed="false">Slope</button></div>
         <div class="viewport" id="viewport" role="img" aria-label="Interactive three dimensional cutaway of a soil specimen showing rainfall infiltration"><div id="three-container"></div><div class="viewport-top"><span class="viewport-badge" id="view-caption">SECTION / 1.6 M DEPTH</span><button id="reset-camera" class="icon-button" title="Reset camera" aria-label="Reset camera">↺</button></div><div class="depth-labels" aria-hidden="true"><span>0 m</span><span>0.4</span><span>0.8</span><span>1.2</span><span>1.6</span></div><div class="viewport-bottom"><span>DRAG TO ROTATE · SCROLL TO ZOOM</span><span id="time-overlay">00:00</span></div><div class="fallback" id="fallback" hidden>3D view unavailable. The charts and experiment controls remain usable.</div></div>
-        <div class="legend"><span><i class="key solid"></i>Soil solids</span><span><i class="key water"></i>Water-filled pores</span><span><i class="key air"></i>Air-filled pores</span><span><i class="key front"></i>Wetting zone</span></div>
+        <div class="legend"><span><i class="key solid"></i>Natural soil</span><span><i class="key water"></i>Darker soil is wetter</span><span><i class="key air"></i>Pore view shows air and water</span><span><i class="key front"></i>Rain follows the model</span></div>
         <div class="transport"><button id="play" class="play-button" aria-label="Play simulation">▶ <span>Run experiment</span></button><button id="restart" class="transport-button" aria-label="Restart simulation">↺ Reset</button><label class="timeline-label" for="timeline">TIME <strong id="time-label">0:00</strong></label><input id="timeline" type="range" min="0" max="60" step="1" value="0" aria-label="Simulation time"><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
       </section>
       <aside class="controls-panel panel" aria-labelledby="controls-heading"><div class="panel-heading"><div><span class="overline">EXPERIMENT SETUP</span><h2 id="controls-heading">Change the conditions</h2></div></div>
@@ -48,6 +48,7 @@
   </main>
   <footer><span>GROUNDWATER LAB · CIVIL ENGINEERING LEARNING</span><span>SOIL / WATER / AIR</span></footer>
   <script defer src="vendor/three.min.js"></script>
+  <script defer src="assets.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

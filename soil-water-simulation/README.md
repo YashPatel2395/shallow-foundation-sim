@@ -31,12 +31,13 @@ The model is deterministic and mass conserving. Run `node --test soil-water-simu
 - `src/model.mjs`: water-balance model and scenario presets
 - `src/scene.mjs`: Three.js specimen and camera views
 - `src/main.mjs`: controls, playback, lessons, charts, comparison
-- `app.js`: generated classic browser script, enabling direct `file://` use
-- `tools/build_browser.py`: regenerates `app.js` from the editable `.mjs` sources
+- `app.js`, `assets.js`: generated browser scripts, enabling direct `file://` use
+- `assets/`: local soil profile, topsoil, pore-view, and storm imagery used only for visual rendering
+- `tools/build_browser.py`: regenerates both browser scripts from the editable sources and images
 - `vendor/three.min.js`: local Three.js browser build
 - `PLAN.md`: full product and scientific review plan
 
-After changing a file in `src/`, run `python3 soil-water-simulation/tools/build_browser.py` from the repository root so direct-file users receive the update.
+After changing a file in `src/` or `assets/`, run `python3 soil-water-simulation/tools/build_browser.py` from the repository root so direct-file users receive the update. The realistic soil, pore, and storm images are illustrative visual assets; they are not site photographs or model data. The pore view blends dry and wet reference images according to modeled surface saturation.
 
 ## Before a quantitative release
 
