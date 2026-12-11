@@ -81,6 +81,7 @@
     <button class="nav-btn" id="nav-btn-retaining" onclick="window.location.href='retaining-wall.html'">Retaining Wall</button>
     <button class="nav-btn" id="nav-btn-mse" onclick="window.location.href='mse-wall.html'">MSE Wall</button>
   </div>
+    <a class="nav-btn nav-feedback" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=hmjyEHsE0kO-Ue7foGzMMlhfK9xmytlEnMB7prEDrORUNzhPQzlUWUlIRzJVVVlGRDlDSTRLNEhHWS4u" target="_blank" rel="noopener noreferrer" aria-label="Share feedback (opens in a new tab)">Share Feedback <span aria-hidden="true">↗</span></a>
 </nav>
 
 <!-- DASHBOARD VIEW - shown by default -->
@@ -111,7 +112,7 @@
   <div id="dashboard-chapters">
     <div class="chapters-heading">
       <h2>Learning Modules</h2>
-      <div class="chapters-subhead">Choose a foundation type to begin your training</div>
+      <div class="chapters-subhead">Choose a civil construction module to begin your training</div>
     </div>
     <div id="chapter-cards">
 
@@ -169,7 +170,7 @@
           </div>
           <div class="card-footer">
             <div class="card-chips">
-              <span class="chip">🪜 10 Steps</span>
+              <span class="chip">🪜 14 Steps</span>
               <span class="chip">🕐 ~30 min</span>
             </div>
             <button class="card-btn btn-available" onclick="window.location.href='driven-pile.html'">Start Simulation →</button>
@@ -178,14 +179,14 @@
       </article>
 
       <!-- Chapter 3: Drilled Shaft -->
-      <article class="chapter-card">
+      <article class="chapter-card card-available" onclick="window.location.href='drilled-shaft.html'">
         <div class="card-top-bar"></div>
         <div class="card-inner">
           <div class="card-head">
             <div class="card-icon-wrap">
               <span class="card-icon">🕳️</span>
             </div>
-            <span class="card-badge badge-active">✅ Available</span>
+            <span class="card-badge badge-available">✓ Available</span>
           </div>
           <h3 class="card-title">Drilled Shaft Foundation</h3>
           <p class="card-desc">Learn how a deep borehole is drilled, inspected, reinforced with a steel cage, and filled with concrete to create a drilled shaft foundation.</p>
@@ -273,6 +274,16 @@
     </div>
   </div>
 
+  <aside id="dashboard-feedback" aria-labelledby="dashboard-feedback-title">
+    <div class="feedback-icon" aria-hidden="true">✦</div>
+    <div class="feedback-copy">
+      <span class="feedback-eyebrow">Help improve the lab</span>
+      <h2 id="dashboard-feedback-title">Tell us about your experience</h2>
+      <p>What worked well? What could be clearer? Share your thoughts on the construction simulations.</p>
+    </div>
+    <a class="feedback-cta" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=hmjyEHsE0kO-Ue7foGzMMlhfK9xmytlEnMB7prEDrORUNzhPQzlUWUlIRzJVVVlGRDlDSTRLNEhHWS4u" target="_blank" rel="noopener noreferrer" aria-label="Open feedback form in a new tab">Share your feedback <span aria-hidden="true">↗</span></a>
+  </aside>
+
   <footer id="dashboard-footer">
     <p>Foundation Construction Simulation Lab &nbsp;·&nbsp; Civil Engineering Training Platform</p>
   </footer>
@@ -303,12 +314,17 @@
       <ul id="task-subtasks"></ul>
       <div id="task-why"></div>
       <div id="task-warning"></div>
-      <div id="task-metadata"></div>
+      <button id="task-details-toggle" type="button" aria-expanded="false">More lesson details ⌄</button>
+      <div id="task-metadata" class="details-collapsed"></div>
     </aside>
     <section id="center-col">
       <div id="scene">
         <div id="labels-3d"></div>
         <div id="info-popup-dock"></div>
+        <div id="time-lapse-overlay" class="hidden" aria-live="polite">
+          <span id="time-lapse-icon">☀️</span>
+          <span id="time-lapse-label">Curing Day 1</span>
+        </div>
         <div id="cam-controls">
           <button class="cam-btn" onclick="setCameraView('iso')">⬡ Iso</button>
           <button class="cam-btn" onclick="setCameraView('top')">⬆ Top</button>

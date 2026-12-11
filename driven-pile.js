@@ -14,6 +14,7 @@ class OrbitControls {
     this.target         = new THREE.Vector3();
     this.enableDamping  = false;
     this.dampingFactor  = 0.05;
+    this.rotateSpeed    = 0.5;
     this.maxPolarAngle  = Math.PI;
     this.minDistance    = 1;
     this.maxDistance    = Infinity;
@@ -42,8 +43,8 @@ class OrbitControls {
     el.addEventListener('pointermove', e => {
       if (this._down) {
         const r = el.getBoundingClientRect();
-        this._dSph.theta -= 2 * Math.PI * (e.clientX - this._px) / r.width  * 0.8;
-        this._dSph.phi   -= 2 * Math.PI * (e.clientY - this._py) / r.height * 0.8;
+        this._dSph.theta -= 2 * Math.PI * (e.clientX - this._px) / r.width  * this.rotateSpeed;
+        this._dSph.phi   -= 2 * Math.PI * (e.clientY - this._py) / r.height * this.rotateSpeed;
         this._px = e.clientX; this._py = e.clientY;
       }
       if (this._panDown) {
@@ -342,11 +343,11 @@ const INSPECTION_POINTS = [
 ];
 
 const FINAL_CHECKS = [
-  { label: 'Foundation Level',   note: 'Surface within ±2mm tolerance.' },
-  { label: 'Concrete Finish',    note: 'Smooth, void-free surface.' },
-  { label: 'Drainage Clearance', note: 'Adequate fall for drainage.' },
-  { label: 'Dimensions',         note: 'Width and length match drawings.' },
-  { label: 'Bearing Surface',    note: 'Even contact with soil below.' }
+  { label: 'Pile Verticality',    note: 'Driven pile remains within alignment tolerance.' },
+  { label: 'Refusal Record',      note: 'Final driving resistance confirms bearing support.' },
+  { label: 'Pile Cap Concrete',   note: 'Placement and curing meet acceptance criteria.' },
+  { label: 'Pile Cap Dimensions', note: 'Formwork maintained the designed geometry.' },
+  { label: 'Pile Group Load Path', note: 'Pile positions align with the column load path.' }
 ];
 
 
@@ -366,8 +367,24 @@ const STATE = {
   totalBlows: 0,
   alignmentNS: 90 + (Math.random() - 0.5) * 3,
   alignmentEW: 90 + (Math.random() - 0.5) * 3,
-  excavationComplete: false
+  excavationComplete: false,
+  performance: createPerformanceState()
 };
+
+function createPerformanceState() {
+  return {
+    layoutErrors: 0,
+    alignmentError: 0,
+    refusalAchieved: false,
+    formworkFailedInspections: 0,
+    reinforcementFailedInspections: 0,
+    concreteFill: 93,
+    concreteOutcome: 'target',
+    curingMissedDays: 0,
+    backfillSequencingErrors: 0,
+    correctiveWorkCompleted: false
+  };
+}
 
 /* ══════════════════════════════════════════════════════════════
    DOM REFS
@@ -415,7 +432,7 @@ const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 camera.position.set(18, 2, 24);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+controls.enableDamping = false;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.85;
 controls.minDistance   = 3;
@@ -1603,7 +1620,7 @@ function startStep(n) {
 
 function completeStep() {
   const n = STATE.currentStep;
-  addScore(50, `Step ${n + 1} complete! +50 bonus`);
+  showFeedback('correct', `Step ${n + 1} complete.`);
   const li = $(`cl-${n}`);
   if (li) { li.classList.remove('step-active'); li.classList.add('step-done'); }
   clearAllTimers();
@@ -1611,14 +1628,9 @@ function completeStep() {
   setTimeout(() => startStep(n + 1), 600);
 }
 
-function addScore(pts, msg) {
-  STATE.score = Math.max(0, STATE.score + pts);
-  updateHUD();
-  if (msg) showFeedback('correct', msg);
-}
-
 function penalize(msg) {
   STATE.score = Math.max(0, STATE.score - 15);
+  STATE.penalties += 15;
   updateHUD();
   shakeScene();
   showFeedback('wrong', `${msg} (-15 pts)`);
@@ -1692,6 +1704,21 @@ function renderTaskPanel(n) {
         <div class="meta-val">${m.learningObjective}</div>
       </div>
     `;
+
+    const detailsToggle = $('task-details-toggle');
+    if (detailsToggle) {
+      metaEl.classList.add('details-collapsed');
+      detailsToggle.setAttribute('aria-expanded', 'false');
+      detailsToggle.textContent = 'More lesson details ⌄';
+      if (!detailsToggle.dataset.bound) {
+        detailsToggle.dataset.bound = 'true';
+        detailsToggle.addEventListener('click', () => {
+          const collapsed = metaEl.classList.toggle('details-collapsed');
+          detailsToggle.setAttribute('aria-expanded', String(!collapsed));
+          detailsToggle.textContent = collapsed ? 'More lesson details ⌄' : 'Less lesson details ⌃';
+        });
+      }
+    }
   }
 }
 
@@ -1823,6 +1850,7 @@ function resetSimulation() {
   STATE.drivenDepth = 0;
   STATE.totalBlows = 0;
   STATE.excavationComplete = false;
+  STATE.performance = createPerformanceState();
   STATE.alignmentNS = 90 + (Math.random() - 0.5) * 3;
   STATE.alignmentEW = 90 + (Math.random() - 0.5) * 3;
   startStep(0);
@@ -3095,7 +3123,6 @@ const STEP_HANDLERS = [
       const ss = STATE.stepState;
       ss.placed = 0;
       ss.total = 4;
-      ss.demoStarted = false;
 
       const pilePositions = [
         new THREE.Vector3(-2.5, 0.01, -2.5),
@@ -3155,11 +3182,8 @@ const STEP_HANDLERS = [
       // Shared by both the 3D ring click and the reliable DOM button below --
       // clicking either starts the full demo on that pile.
       function triggerDemo(i) {
-        if (rings[i].userData.placed || ss.demoStarted) return;
-        ss.demoStarted = true;
-        ab.style.pointerEvents = 'none';
+        if (rings[i].userData.placed) return;
         placeMarker(i);
-        autoCompleteRest(i);
       }
 
       // Places the marker at pile i -- the visible spike-drop animation.
@@ -3198,18 +3222,8 @@ const STEP_HANDLERS = [
         showFeedback('correct', `Pile marker ${labels[i]} placed!`);
 
         if (ss.placed >= ss.total) {
-          showFeedback('correct', 'All pile markers placed! Layout complete.');
-          safeTimeout(() => completeStep(), 1200);
+          showFeedback('correct', 'All pile markers placed. Request a layout inspection.');
         }
-      }
-
-      // The process has now been demonstrated once in full. The remaining
-      // pile markers are placed the same way -- staggered so it still reads.
-      function autoCompleteRest(demoIndex) {
-        const rest = [0, 1, 2, 3].filter(idx => idx !== demoIndex);
-        rest.forEach((i, order) => {
-          safeTimeout(() => placeMarker(i), 400 * (order + 1));
-        });
       }
 
       function markItemDone(i) {
@@ -3219,7 +3233,7 @@ const STEP_HANDLERS = [
       }
 
       const ab = DOM.actionBar();
-      ab.innerHTML = '<div class="step-instruction">Click one pile to place a survey marker -- the rest will follow the same way</div>';
+      ab.innerHTML = '<div class="step-instruction">Place all four survey markers, then request a layout inspection.</div>';
 
       const items = [];
       labels.forEach((label, i) => {
@@ -3229,6 +3243,15 @@ const STEP_HANDLERS = [
         items.push(item);
         ab.appendChild(item);
       });
+      ab.appendChild(makeBtn('📍 Inspect Pile Layout', 'btn btn-secondary', () => {
+        if (ss.placed < ss.total) {
+          STATE.performance.layoutErrors++;
+          penalize(`Layout inspection failed: ${ss.total - ss.placed} pile marker(s) are missing.`);
+          return;
+        }
+        showFeedback('correct', 'Pile layout inspection passed: all four load points are marked.');
+        completeStep();
+      }));
     },
     cleanup() {}
   },
@@ -3478,6 +3501,7 @@ const STEP_HANDLERS = [
           if (status) status.innerHTML = '<span style="color:#27ae60;">Within tolerance - ALIGNED</span>';
           if (!ss.completed) {
             ss.completed = true;
+            STATE.performance.alignmentError = Math.max(Math.abs(ns - 90), Math.abs(ew - 90));
             markSubtask(2);
             showFeedback('correct', 'Pile aligned within +-0.5 degrees! Ready to drive.');
             safeTimeout(() => completeStep(), 1500);
@@ -3882,6 +3906,7 @@ const STEP_HANDLERS = [
                 // Check refusal: last 10 blows < 25mm total
                 if (ss.recentBlows.length >= 10 && last10Total < 25) {
                   ss.refusalAchieved = true;
+                  STATE.performance.refusalAchieved = true;
                   markSubtask(2);
                   STATE.drivenDepth = ss.depth;
                   STATE.totalBlows = ss.blows;
@@ -3987,6 +4012,17 @@ const STEP_HANDLERS = [
 
       const actionBar = DOM.actionBar();
       actionBar.innerHTML = '<span style="color:#e0c87a;font-size:.78rem;width:100%;text-align:center;display:block;margin-bottom:4px;">Click a panel to install it in the pit</span>';
+      actionBar.appendChild(makeBtn('📐 Inspect Formwork', 'btn btn-secondary', inspectFormwork));
+
+      function inspectFormwork() {
+        if (ss.count < panelDefs.length) {
+          STATE.performance.formworkFailedInspections++;
+          penalize(`Formwork inspection failed: ${panelDefs.length - ss.count} panel(s) are missing.`);
+          return;
+        }
+        showFeedback('correct', 'Pile-cap formwork inspection passed.');
+        completeStep();
+      }
 
       panelDefs.forEach((p, idx) => {
         const item = el('div', 'panel-item');
@@ -4014,8 +4050,7 @@ const STEP_HANDLERS = [
           showFeedback('correct', `${p.label} panel installed!`);
 
           if (ss.count === 4) {
-            showFeedback('correct', 'All formwork installed!');
-            safeTimeout(completeStep, 800);
+            showFeedback('correct', 'All formwork installed. Request inspection before reinforcement.');
           }
         });
 
@@ -4123,16 +4158,20 @@ const STEP_HANDLERS = [
         });
       });
 
-      // Upper mat button (locked until lower mat is placed)
+      // Leave the cross mat selectable so an incorrect sequence produces
+      // feedback instead of being silently prevented by the interface.
       const upperItem = el('div', 'panel-item');
-      upperItem.style.opacity = '0.4';
-      upperItem.style.pointerEvents = 'none';
       upperItem.innerHTML = `
         <div class="item-icon" style="font-family:monospace;font-size:1.1rem;color:#78909c;">⊞⊞⊞</div>
         <div class="item-label">Cross Mat<br><span style="font-size:.68rem;color:#aaa;">8 cross bars (top layer)</span></div>
       `;
       upperItem.addEventListener('click', () => {
-        if (ss.upperDone || !ss.lowerDone) return;
+        if (ss.upperDone) return;
+        if (!ss.lowerDone) {
+          STATE.performance.reinforcementFailedInspections++;
+          penalize('Incorrect sequence: install spacer chairs and the lower mat before the cross mat.');
+          return;
+        }
         ss.upperDone = true;
         upperItem.classList.add('placed');
         upperItem.innerHTML += '<div style="color:var(--green-ok);font-size:.8rem;margin-top:2px;">✓ Placed</div>';
@@ -4198,6 +4237,7 @@ const STEP_HANDLERS = [
 
         const actionBar = DOM.actionBar();
         actionBar.innerHTML = '<span style="color:#e0c87a;font-size:.82rem;width:100%;text-align:center;display:block;">Click 4 corner spots to insert column rebar</span>';
+        actionBar.appendChild(makeBtn('🔍 Request Rebar Inspection', 'btn btn-secondary', inspectReinforcement));
 
         clickables3D.push(...colTargets.map((m, i) => ({
           mesh: m,
@@ -4227,11 +4267,11 @@ const STEP_HANDLERS = [
               colTargets.forEach(tgt => scene.remove(tgt));
               clickables3D = clickables3D.filter(c => !colTargets.includes(c.mesh));
               markSubtask(2);
-              showFeedback('correct', '✅ All column rebar placed! Reinforcement complete.');
+              showFeedback('correct', '✅ All column rebar placed. Request reinforcement inspection.');
               safeTimeout(() => {
                 markSubtask(3);
                 DOM.actionBar().innerHTML = '';
-                DOM.actionBar().appendChild(makeBtn('✅ Reinforcement Complete', 'btn btn-green', () => completeStep()));
+                DOM.actionBar().appendChild(makeBtn('🔍 Request Rebar Inspection', 'btn btn-green', inspectReinforcement));
               }, 800);
             }
           }
@@ -4240,6 +4280,18 @@ const STEP_HANDLERS = [
 
       actionBar.appendChild(lowerItem);
       actionBar.appendChild(upperItem);
+      actionBar.appendChild(makeBtn('🔍 Request Rebar Inspection', 'btn btn-secondary', inspectReinforcement));
+
+      function inspectReinforcement() {
+        const columnCount = ss.colRebarPlaced || 0;
+        if (!ss.lowerDone || !ss.upperDone || columnCount < 4) {
+          STATE.performance.reinforcementFailedInspections++;
+          penalize('Reinforcement inspection failed: complete both supported mats and all four column starter bars.');
+          return;
+        }
+        showFeedback('correct', 'Pile-cap reinforcement inspection passed.');
+        completeStep();
+      }
     },
     cleanup() {}
   },
@@ -4327,7 +4379,10 @@ const STEP_HANDLERS = [
         if (pct < 88) {
           penalize('Underfill — pour more concrete!');
         } else if (pct > 98) {
+          STATE.performance.concreteFill = Math.round(pct);
+          STATE.performance.concreteOutcome = 'overfill';
           STATE.score = Math.max(0, STATE.score - 20);
+          STATE.penalties += 20;
           updateHUD(); shakeScene();
           showFeedback('wrong', '⚠️ Overfill! (−20 pts)');
           ss.complete = true;
@@ -4337,11 +4392,12 @@ const STEP_HANDLERS = [
             DOM.actionBar().appendChild(makeBtn('⬇️ Proceed (Overfill Noted)', 'btn btn-secondary', () => completeStep()));
           }, 1200);
         } else {
+          STATE.performance.concreteFill = Math.round(pct);
+          STATE.performance.concreteOutcome = 'target';
           ss.complete = true;
           pourBtn.disabled = true;
-          STATE.score += 20; updateHUD();
           markSubtask(0); markSubtask(1);
-          showFeedback('correct', `🎉 Perfect pour at ${Math.round(pct)}%! +20 bonus!`);
+          showFeedback('correct', `Pile-cap concrete accepted at ${Math.round(pct)}%.`);
           safeTimeout(() => {
             DOM.actionBar().innerHTML = '';
             DOM.actionBar().appendChild(makeBtn('✅ Confirm Pour', 'btn btn-green', () => completeStep()));
@@ -4374,36 +4430,41 @@ const STEP_HANDLERS = [
       buildInspector3D(4.5, 4.5);
 
       /* ── Inspection definitions ─────────────────────────── */
+      const perf = STATE.performance;
       const inspDefs = [
         {
           pos:   new THREE.Vector3(0, -4.2, 0),
-          label: 'Pit Depth',
-          icon:  '📏',
-          note:  '5.0m depth — within design specification',
+          label: 'Pile Group Layout',
+          icon:  '📍',
+          score: Math.max(60, 100 - perf.layoutErrors * 10),
+          note:  `Four design load points; ${perf.layoutErrors} incomplete inspection attempt(s)`,
           camPos:  new THREE.Vector3(-6, 0.5, 6.5),
           camLook: new THREE.Vector3(0, -2.5, 0)
         },
         {
           pos:   new THREE.Vector3(2.0, -2.0, 2.0),
-          label: 'Formwork Alignment',
+          label: 'Pile Verticality',
           icon:  '📐',
-          note:  'Plumb ±3mm, square within 5mm ✓',
+          score: Math.max(60, Math.round(100 - perf.alignmentError * 20)),
+          note:  `${perf.alignmentError.toFixed(1)}° maximum recorded deviation; tolerance is 0.5°`,
           camPos:  new THREE.Vector3(6, 1.5, 8),
           camLook: new THREE.Vector3(0, -2.5, 0)
         },
         {
           pos:   new THREE.Vector3(-1.2, -4.35, -1.2),
-          label: 'Rebar Cover & Spacing',
-          icon:  '⚙️',
-          note:  '72mm bar spacing, 50mm edge cover ✓',
+          label: 'Refusal Record',
+          icon:  '📈',
+          score: perf.refusalAchieved ? 100 : 60,
+          note:  `${STATE.totalBlows} blows to ${STATE.drivenDepth.toFixed(1)}m; refusal ${perf.refusalAchieved ? 'confirmed' : 'not confirmed'}`,
           camPos:  new THREE.Vector3(1, 1, 8),
           camLook: new THREE.Vector3(0, -4.2, 0)
         },
         {
           pos:   new THREE.Vector3(0, -0.5, 0),
-          label: 'Concrete Fill Level',
+          label: 'Pile Cap Concrete',
           icon:  '🔲',
-          note:  '93% fill — within the 88–98% target zone ✓',
+          score: perf.concreteOutcome === 'target' ? 100 : 72,
+          note:  `${perf.concreteFill}% fill; target range is 88–98%`,
           camPos:  new THREE.Vector3(6, 5, 9),
           camLook: new THREE.Vector3(0, -0.5, 0)
         }
@@ -4478,33 +4539,51 @@ const STEP_HANDLERS = [
         ss.checkedSet.add(i);
         ss.checked++;
 
-        // Update 3D marker to green
+        const def = inspDefs[i];
+        const passed = def.score >= 80;
         const marker = markerMeshes[i];
-        marker.material.color.set(0x27ae60);
-        marker.material.emissive.set(0x1e8449);
+        marker.material.color.set(passed ? 0x27ae60 : 0xc0392b);
+        marker.material.emissive.set(passed ? 0x1e8449 : 0x7b241c);
         marker.material.emissiveIntensity = 0.3;
-        labelEls[i].classList.add('passed');
+        labelEls[i].classList.add(passed ? 'passed' : 'failed');
 
         // Update HTML card
         const card = cardEls[i];
-        card.style.background  = 'rgba(39,174,96,0.12)';
-        card.style.borderColor = 'rgba(39,174,96,0.5)';
+        card.style.background  = passed ? 'rgba(39,174,96,0.12)' : 'rgba(192,57,43,0.14)';
+        card.style.borderColor = passed ? 'rgba(39,174,96,0.5)' : 'rgba(231,76,60,0.65)';
         const btn = card.querySelector('button');
-        if (btn) { btn.textContent = '✓ PASS'; btn.style.cssText += ';background:#27ae60;color:#fff;cursor:default'; btn.disabled = true; }
+        if (btn) {
+          btn.textContent = `${def.score}% ${passed ? 'PASS' : 'REVIEW'}`;
+          btn.style.cssText += `;background:${passed ? '#27ae60' : '#c0392b'};color:#fff;cursor:default`;
+          btn.disabled = true;
+        }
 
         // Fly camera to inspect area
-        const def = inspDefs[i];
         camTarget = { pos: def.camPos.clone(), look: def.camLook.clone() };
 
-        showFeedback('correct', `${def.label}: PASS ✓`);
+        show3DPopup(marker,
+          `<strong>${def.label}</strong><span class="info-chip">Score <b>${def.score}%</b></span><span style="opacity:.8;font-size:.7rem;">${def.note}</span>`,
+          3000
+        );
+        showFeedback(passed ? 'correct' : 'wrong', `${def.label}: ${def.score}% — ${passed ? 'PASS' : 'corrective work required'}`);
         markSubtask(i < 4 ? i : 3);
 
         if (ss.checked === inspDefs.length) {
           markSubtask(3);
           safeTimeout(() => {
             ab.innerHTML = '';
-            ab.appendChild(makeBtn('📝 Sign Off Inspection', 'btn btn-green', () => completeStep()));
-            showFeedback('correct', 'All 4 inspections passed! Sign off to proceed.');
+            const failed = inspDefs.filter(item => item.score < 80);
+            if (failed.length) {
+              ab.appendChild(el('div', 'step-instruction', `${failed.length} checkpoint(s) require corrective work.`));
+              ab.appendChild(makeBtn('🛠️ Complete Corrective Work', 'btn btn-danger', () => {
+                STATE.performance.correctiveWorkCompleted = true;
+                if (STATE.performance.concreteOutcome === 'overfill') STATE.performance.concreteOutcome = 'corrected';
+                safeTimeout(completeStep, 700);
+              }));
+            } else {
+              ab.appendChild(makeBtn('📝 Sign Off Inspection', 'btn btn-green', () => completeStep()));
+              showFeedback('correct', 'All four measured checkpoints passed.');
+            }
           }, 700);
         }
       }
@@ -4523,6 +4602,27 @@ const STEP_HANDLERS = [
       ss.wateredToday = false;
       ss.missedDays   = 0;
       ss.complete     = false;
+      ss.transitioning = false;
+
+      const timeOverlay = $('time-lapse-overlay');
+      const timeIcon = $('time-lapse-icon');
+      const timeLabel = $('time-lapse-label');
+      if (timeOverlay) timeOverlay.classList.remove('hidden', 'night', 'transitioning');
+
+      function setTimeVisual(phase, label) {
+        const night = phase === 'night';
+        if (timeOverlay) {
+          timeOverlay.classList.toggle('night', night);
+          timeOverlay.classList.toggle('transitioning', ss.transitioning);
+        }
+        if (timeIcon) timeIcon.textContent = night ? '🌙' : '☀️';
+        if (timeLabel) timeLabel.textContent = label;
+        scene.background.setHex(night ? 0x17264d : 0x96b0bc);
+        scene.fog.color.setHex(night ? 0x17264d : 0x96b0bc);
+        keyLight.intensity = night ? 0.25 : 2.2;
+      }
+
+      setTimeVisual('day', 'Curing Day 1 of 7');
 
       buildFormwork3D();
       buildRebar3D();
@@ -4553,6 +4653,7 @@ const STEP_HANDLERS = [
       OBJ.curingBlanket = blanket;
 
       function renderActionBar() {
+        setTimeVisual('day', `Curing Day ${ss.day} of ${ss.totalDays}`);
         const ab = DOM.actionBar();
         ab.innerHTML = '';
         const dayCounter = el('div', 'day-counter', `Day ${ss.day} / ${ss.totalDays}`);
@@ -4591,9 +4692,7 @@ const STEP_HANDLERS = [
         waterBtn.id = 'water-btn';
         ab.appendChild(waterBtn);
 
-        if (ss.day < ss.totalDays) {
-          ab.appendChild(makeBtn('⏭️ Next Day', 'btn btn-secondary', advanceDay));
-        }
+        ab.appendChild(makeBtn(ss.day < ss.totalDays ? '⏭️ Advance to Next Day' : '✅ Complete Day 7', 'btn btn-secondary', advanceDay));
       }
 
       function updateStrength(watered) {
@@ -4611,35 +4710,45 @@ const STEP_HANDLERS = [
       }
 
       function advanceDay() {
+        if (ss.transitioning) return;
         if (!ss.wateredToday) {
           ss.missedDays++;
           STATE.score = Math.max(0, STATE.score - 10);
+          STATE.penalties += 10;
           updateHUD();
           showFeedback('wrong', `Missed watering Day ${ss.day}! (−10 pts)`);
           updateStrength(false);
         }
-        ss.day++;
-        ss.wateredToday = false;
-        if (ss.day > ss.totalDays) { finishCuring(); return; }
-        renderActionBar();
+        ss.transitioning = true;
+        setTimeVisual('night', `Night ${ss.day} — pile-cap concrete continues curing`);
+        DOM.actionBar().querySelectorAll('button').forEach(btn => { btn.disabled = true; });
+        safeTimeout(() => {
+          ss.day++;
+          ss.wateredToday = false;
+          ss.transitioning = false;
+          if (ss.day > ss.totalDays) { finishCuring(); return; }
+          renderActionBar();
+        }, 900);
       }
 
       function finishCuring() {
         ss.complete = true;
+        STATE.performance.curingMissedDays = ss.missedDays;
+        setTimeVisual('day', `Curing complete — ${Math.round(ss.strength)}% strength`);
         markSubtask(1); markSubtask(2);
         showFeedback('correct', `Curing complete! ${Math.round(ss.strength)}% strength.`);
         DOM.actionBar().innerHTML = '';
         DOM.actionBar().appendChild(makeBtn('✅ Curing Complete', 'btn btn-green', () => completeStep()));
       }
 
-      ss.autoIv = safeInterval(() => {
-        if (!ss.complete && ss.day <= ss.totalDays) advanceDay();
-      }, 3000);
-
       renderActionBar();
     },
     cleanup() {
-      if (STATE.stepState.autoIv) clearInterval(STATE.stepState.autoIv);
+      const timeOverlay = $('time-lapse-overlay');
+      if (timeOverlay) timeOverlay.classList.add('hidden');
+      scene.background.setHex(0x96b0bc);
+      scene.fog.color.setHex(0x96b0bc);
+      keyLight.intensity = 2.2;
     }
   },
 
@@ -4650,6 +4759,25 @@ const STEP_HANDLERS = [
       const ss = STATE.stepState;
       ss.checked = 0;
       ss.scores  = [];
+
+      const perf = STATE.performance;
+      const clampQuality = value => Math.max(55, Math.min(100, Math.round(value)));
+      const concreteBase = perf.concreteOutcome === 'target' ? 100 :
+        (perf.concreteOutcome === 'corrected' ? 85 : 68);
+      const checkScores = [
+        clampQuality(100 - perf.alignmentError * 20),
+        perf.refusalAchieved ? 100 : 55,
+        clampQuality(concreteBase - perf.curingMissedDays * 5),
+        clampQuality(100 - perf.formworkFailedInspections * 8),
+        clampQuality(100 - perf.layoutErrors * 8 - perf.reinforcementFailedInspections * 5)
+      ];
+      const checkEvidence = [
+        `Maximum recorded alignment deviation: ${perf.alignmentError.toFixed(1)}°.`,
+        `${STATE.totalBlows} blows to ${STATE.drivenDepth.toFixed(1)}m; refusal ${perf.refusalAchieved ? 'confirmed' : 'not confirmed'}.`,
+        `${perf.concreteFill}% placement with ${perf.curingMissedDays} missed curing day(s).`,
+        `${perf.formworkFailedInspections} incomplete formwork inspection attempt(s).`,
+        `${perf.layoutErrors} layout and ${perf.reinforcementFailedInspections} reinforcement error(s).`
+      ];
 
       buildConcreteSlab3D();   // footing visible at pit floor
       buildInspector3D(4, 3);
@@ -4682,13 +4810,13 @@ const STEP_HANDLERS = [
             m.material.emissive.set(0x2e7d32);
             ss.checked++;
 
-            const score = 90 + Math.floor(Math.random() * 11);
+            const score = checkScores[i];
             ss.scores.push(score);
             const chk = FINAL_CHECKS[i];
 
             show3DPopup(m,
-              `<strong>${chk.label}</strong><span style="color:#f5a623;font-weight:700;">${score}%</span><span style="font-size:.7rem;opacity:.8;">${chk.note}</span>`,
-              2200
+              `<strong>${chk.label}</strong><span style="color:#f5a623;font-weight:700;">${score}%</span><span style="font-size:.7rem;opacity:.8;">${checkEvidence[i]}</span>`,
+              3000
             );
             markSubtask(i < 4 ? i : 4);
             showFeedback('correct', `${chk.label}: ${score}%`);
@@ -4705,7 +4833,10 @@ const STEP_HANDLERS = [
                 } else {
                   showFeedback('wrong', `Average: ${avg}% — below threshold.`);
                   penalize('Quality below 80%.');
-                  safeTimeout(() => completeStep(), 1500);
+                  DOM.actionBar().appendChild(makeBtn('🛠️ Complete Final Remediation', 'btn btn-danger', () => {
+                    STATE.performance.correctiveWorkCompleted = true;
+                    safeTimeout(completeStep, 700);
+                  }));
                 }
               }, 600);
             }
@@ -4885,7 +5016,7 @@ const STEP_HANDLERS = [
           if (pct < 88) {
             penalize('Column underfilled!');
           } else if (pct > 98) {
-            STATE.score = Math.max(0, STATE.score - 20); updateHUD(); shakeScene();
+            STATE.score = Math.max(0, STATE.score - 20); STATE.penalties += 20; updateHUD(); shakeScene();
             showFeedback('wrong', '⚠️ Column overfilled! (−20 pts)');
             ss.concreteComplete = true;
             pourBtn.disabled = true;
@@ -4893,9 +5024,8 @@ const STEP_HANDLERS = [
           } else {
             ss.concreteComplete = true;
             pourBtn.disabled = true;
-            STATE.score += 20; updateHUD();
             markSubtask(1);
-            showFeedback('correct', `Column poured at ${Math.round(pct)}%! +20 bonus! Now water the concrete.`);
+            showFeedback('correct', `Column poured at ${Math.round(pct)}%. Now water the concrete.`);
             safeTimeout(phase_water, 1000);
           }
         }
@@ -5150,7 +5280,11 @@ const STEP_HANDLERS = [
       });
 
       const compactBtn = makeBtn('🔨 Compact', 'btn btn-secondary', () => {
-        if (ss.fillPct < 60) { showFeedback('wrong', 'Need 60% fill first!'); return; }
+        if (ss.fillPct < 60) {
+          STATE.performance.backfillSequencingErrors++;
+          penalize('Compaction attempted too early. Place sufficient soil in controlled lifts first.');
+          return;
+        }
         if (ss.compactClicks >= ss.maxCompact) return;
         ss.compactClicks++;
         ss.compactPct = Math.round((ss.compactClicks / ss.maxCompact) * 100);
@@ -5170,8 +5304,6 @@ const STEP_HANDLERS = [
         markSubtask(1);
         checkComplete();
       });
-      compactBtn.disabled = true;
-
       btnRow.appendChild(soilBtn);
       btnRow.appendChild(compactBtn);
       ab.appendChild(btnRow);

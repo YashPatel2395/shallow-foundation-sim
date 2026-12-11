@@ -14,6 +14,7 @@ class OrbitControls {
     this.target         = new THREE.Vector3();
     this.enableDamping  = false;
     this.dampingFactor  = 0.05;
+    this.rotateSpeed    = 0.5;
     this.maxPolarAngle  = Math.PI;
     this.minDistance    = 1;
     this.maxDistance    = Infinity;
@@ -42,8 +43,8 @@ class OrbitControls {
     el.addEventListener('pointermove', e => {
       if (this._down) {
         const r = el.getBoundingClientRect();
-        this._dSph.theta -= 2 * Math.PI * (e.clientX - this._px) / r.width  * 0.8;
-        this._dSph.phi   -= 2 * Math.PI * (e.clientY - this._py) / r.height * 0.8;
+        this._dSph.theta -= 2 * Math.PI * (e.clientX - this._px) / r.width  * this.rotateSpeed;
+        this._dSph.phi   -= 2 * Math.PI * (e.clientY - this._py) / r.height * this.rotateSpeed;
         this._px = e.clientX; this._py = e.clientY;
       }
       if (this._panDown) {
@@ -328,8 +329,32 @@ const STATE = {
   penalties: 0,
   stepState: {},
   intervals: [],
-  timeouts: []
+  timeouts: [],
+  performance: createPerformanceState()
 };
+
+function createPerformanceState() {
+  return {
+    layoutErrors: 0,
+    excavationDepth: 0,
+    excavationFailedInspections: 0,
+    levelingPadComplete: false,
+    panelSequenceErrors: 0,
+    panelRowsApproved: 0,
+    reinforcementSequenceErrors: 0,
+    reinforcementLayers: 0,
+    soilLiftsPlaced: 0,
+    compactionPasses: 0,
+    supervisorGateErrors: 0,
+    supervisedCoursesApproved: 0,
+    crestSequenceErrors: 0,
+    crestGraded: false,
+    roadSequenceErrors: 0,
+    roadSubbaseCompacted: false,
+    roadwayPaved: false,
+    correctiveWorkCompleted: false
+  };
+}
 
 /* ══════════════════════════════════════════════════════════════
    DOM REFS
@@ -377,7 +402,7 @@ const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 camera.position.set(15, 6, -8);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+controls.enableDamping = false;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.85;
 controls.minDistance   = 3;
@@ -1437,7 +1462,7 @@ function startStep(n) {
 
 function completeStep() {
   const n = STATE.currentStep;
-  addScore(50, `Step ${n + 1} complete! +50 bonus`);
+  showFeedback('correct', `Step ${n + 1} complete.`);
   const li = $(`cl-${n}`);
   if (li) { li.classList.remove('step-active'); li.classList.add('step-done'); }
   clearAllTimers();
@@ -1445,14 +1470,9 @@ function completeStep() {
   setTimeout(() => startStep(n + 1), 600);
 }
 
-function addScore(pts, msg) {
-  STATE.score = Math.max(0, STATE.score + pts);
-  updateHUD();
-  if (msg) showFeedback('correct', msg);
-}
-
 function penalize(msg) {
   STATE.score = Math.max(0, STATE.score - 15);
+  STATE.penalties += 15;
   updateHUD();
   shakeScene();
   showFeedback('wrong', `${msg} (-15 pts)`);
@@ -1526,6 +1546,21 @@ function renderTaskPanel(n) {
         <div class="meta-val">${m.learningObjective}</div>
       </div>
     `;
+
+    const detailsToggle = $('task-details-toggle');
+    if (detailsToggle) {
+      metaEl.classList.add('details-collapsed');
+      detailsToggle.setAttribute('aria-expanded', 'false');
+      detailsToggle.textContent = 'More lesson details ⌄';
+      if (!detailsToggle.dataset.bound) {
+        detailsToggle.dataset.bound = 'true';
+        detailsToggle.addEventListener('click', () => {
+          const collapsed = metaEl.classList.toggle('details-collapsed');
+          detailsToggle.setAttribute('aria-expanded', String(!collapsed));
+          detailsToggle.textContent = collapsed ? 'More lesson details ⌄' : 'Less lesson details ⌃';
+        });
+      }
+    }
   }
 }
 
@@ -1621,6 +1656,7 @@ function resetSimulation() {
   if (ro) ro.classList.add('hidden');
   STATE.score = 1000;
   STATE.penalties = 0;
+  STATE.performance = createPerformanceState();
   startStep(0);
 }
 
@@ -1683,6 +1719,10 @@ function makeCourseHandlers(c) {
     /* Place & Brace Facing Panels */
     {
       enter() {
+        const ss = STATE.stepState;
+        ss.panelsPlaced = false;
+        ss.braced = false;
+
         addSubgradeFill();
         for (let k = 0; k < c; k++) rebuildCourseFull(k);
 
@@ -1694,6 +1734,20 @@ function makeCourseHandlers(c) {
         const ab = DOM.actionBar();
         ab.innerHTML = '';
         ab.appendChild(el('div', 'step-instruction', `Place Course ${label} facing panels, then brace them plumb`));
+        ab.appendChild(makeBtn('📐 Inspect Panel Row', 'btn btn-secondary', inspectPanelRow));
+
+        function inspectPanelRow() {
+          if (ss.approved) return;
+          if (!ss.panelsPlaced || !ss.braced) {
+            STATE.performance.panelSequenceErrors++;
+            penalize(`Panel inspection failed: ${!ss.panelsPlaced ? 'facing panels are not fully placed' : 'temporary bracing is missing'}.`);
+            return;
+          }
+          ss.approved = true;
+          STATE.performance.panelRowsApproved++;
+          showFeedback('correct', `Course ${label} panel row inspection passed: facing is placed and braced plumb.`);
+          completeStep();
+        }
 
         const placeBtn = makeBtn(`Place Course ${label} Panels`, 'btn-primary', () => {
           placeBtn.disabled = true;
@@ -1703,15 +1757,21 @@ function makeCourseHandlers(c) {
             cur.reveal(Math.min(1, t));
             if (t >= 1) {
               clearInterval(iv);
+              ss.panelsPlaced = true;
               markSubtask(0);
               showFeedback('correct', `Course ${label} panels placed.`);
-              braceBtn.disabled = false;
             }
           }, 90);
         });
         ab.appendChild(placeBtn);
 
         const braceBtn = makeBtn('Install Bracing', 'btn-primary', () => {
+          if (!ss.panelsPlaced) {
+            STATE.performance.panelSequenceErrors++;
+            penalize('Place the complete facing row before attaching temporary bracing.');
+            return;
+          }
+          if (ss.braced) return;
           braceBtn.disabled = true;
           let t = 0;
           const iv = safeInterval(() => {
@@ -1719,13 +1779,12 @@ function makeCourseHandlers(c) {
             braces.reveal(Math.min(1, t));
             if (t >= 1) {
               clearInterval(iv);
+              ss.braced = true;
               markSubtask(1);
-              showFeedback('correct', `Course ${label} panels braced plumb.`);
-              safeTimeout(() => completeStep(), 1000);
+              showFeedback('correct', `Course ${label} panels braced plumb. Request row inspection.`);
             }
           }, 80);
         });
-        braceBtn.disabled = true;
         ab.appendChild(braceBtn);
       },
       cleanup() {}
@@ -1734,6 +1793,9 @@ function makeCourseHandlers(c) {
     /* Lay Strip Reinforcement */
     {
       enter() {
+        const ss = STATE.stepState;
+        ss.layerConnected = false;
+
         addSubgradeFill();
         for (let k = 0; k < c; k++) rebuildCourseFull(k);
 
@@ -1744,6 +1806,17 @@ function makeCourseHandlers(c) {
         const ab = DOM.actionBar();
         ab.innerHTML = '';
         ab.appendChild(el('div', 'step-instruction', `Hook Course ${label} base reinforcement layer to the lowest panel connectors`));
+        ab.appendChild(makeBtn('🔗 Inspect Strip Connections', 'btn btn-secondary', inspectStrips));
+
+        function inspectStrips() {
+          if (!ss.layerConnected) {
+            STATE.performance.reinforcementSequenceErrors++;
+            penalize('Strip inspection failed: the base reinforcement layer is not fully connected to the facing.');
+            return;
+          }
+          showFeedback('correct', `Course ${label} base strip connection inspection passed.`);
+          completeStep();
+        }
 
         const btn = makeBtn('Lay Reinforcement Layer 1 of 3', 'btn-primary', () => {
           btn.disabled = true;
@@ -1753,9 +1826,10 @@ function makeCourseHandlers(c) {
             strips.revealLayer(0, Math.min(1, t));
             if (t >= 1) {
               clearInterval(iv);
+              ss.layerConnected = true;
+              STATE.performance.reinforcementLayers++;
               markSubtask(0);
-              showFeedback('correct', `Course ${label} reinforcement layer 1/3 laid and connected.`);
-              safeTimeout(() => completeStep(), 1000);
+              showFeedback('correct', `Course ${label} reinforcement layer 1/3 laid and connected. Request connection inspection.`);
             }
           }, 40);
         });
@@ -1839,6 +1913,7 @@ function makeCourseHandlers(c) {
               clearInterval(iv);
               loader.visible = false;
               ss.fillCount = liftNumber;
+              STATE.performance.soilLiftsPlaced++;
               ss.busy = false;
               markSubtask(fillSubtaskIndex(liftNumber));
               fillBtn.disabled = true;
@@ -1878,6 +1953,7 @@ function makeCourseHandlers(c) {
               compactor.visible = false;
               STATE.stepState.compacting = false;
               ss.compactCount = liftNumber;
+              STATE.performance.compactionPasses++;
               ss.fillPct = completedPct;
               ss.busy = false;
               markSubtask(fillSubtaskIndex(liftNumber) + 1);
@@ -1910,6 +1986,7 @@ function makeCourseHandlers(c) {
             if (t >= 1) {
               clearInterval(iv);
               ss.reinforcementCount = layerNumber;
+              STATE.performance.reinforcementLayers++;
               ss.busy = false;
               markSubtask(reinforcementSubtaskIndex(layerNumber));
               fillBtn.textContent = `Add Soil Lift ${layerNumber}`;
@@ -1921,25 +1998,46 @@ function makeCourseHandlers(c) {
         }
 
         const fillBtn = makeBtn('Add Soil Lift 1', 'btn-primary', () => {
-          if (ss.busy || ss.fillCount >= SOIL_LIFTS_PER_COURSE || ss.fillCount !== ss.compactCount || ss.reinforcementCount <= ss.fillCount) return;
+          if (ss.busy) return;
+          if (ss.fillCount >= SOIL_LIFTS_PER_COURSE) return;
+          if (ss.fillCount !== ss.compactCount) {
+            STATE.performance.reinforcementSequenceErrors++;
+            penalize(`Compact loose soil lift ${ss.fillCount} before adding another lift.`);
+            return;
+          }
+          if (ss.reinforcementCount <= ss.fillCount) {
+            STATE.performance.reinforcementSequenceErrors++;
+            penalize(`Connect reinforcement layer ${ss.fillCount + 1} before placing soil above it.`);
+            return;
+          }
           fillBtn.disabled = true;
           animateDelivery(ss.fillCount + 1);
         });
         ab.appendChild(fillBtn);
 
         const reinforceBtn = makeBtn('Lay Reinforcement Layer 2 of 3', 'btn-primary', () => {
-          if (ss.busy || ss.reinforcementCount >= REINFORCEMENT_LAYERS_PER_COURSE || ss.compactCount < ss.reinforcementCount) return;
+          if (ss.busy) return;
+          if (ss.reinforcementCount >= REINFORCEMENT_LAYERS_PER_COURSE) return;
+          if (ss.compactCount < ss.reinforcementCount) {
+            STATE.performance.reinforcementSequenceErrors++;
+            penalize(`Compact soil lift ${ss.reinforcementCount} before placing the next reinforcement elevation.`);
+            return;
+          }
           animateReinforcement(ss.reinforcementCount + 1);
         });
-        reinforceBtn.disabled = true;
         ab.appendChild(reinforceBtn);
 
         const compactBtn = makeBtn('Compact Lift 1', 'btn-primary', () => {
-          if (ss.busy || ss.fillCount === 0 || ss.compactCount >= ss.fillCount) return;
+          if (ss.busy) return;
+          if (ss.fillCount === 0) {
+            STATE.performance.reinforcementSequenceErrors++;
+            penalize('Place the first loose soil lift before operating the compactor.');
+            return;
+          }
+          if (ss.compactCount >= ss.fillCount) return;
           compactBtn.disabled = true;
           animateCompaction(ss.fillCount);
         });
-        compactBtn.disabled = true;
         ab.appendChild(compactBtn);
       },
       cleanup() {
@@ -2052,10 +2150,13 @@ function makeSupervisedCourseHandler(c) {
         question.answers.forEach(([answer, correct]) => {
           const btn = makeBtn(answer, 'btn-primary', () => {
             if (!correct) {
+              STATE.performance.supervisorGateErrors++;
               penalize('That check would not release the course for backfilling. Review the load path and try again.');
               return;
             }
             Array.from(qaWrap.querySelectorAll('button')).forEach(b => { b.disabled = true; });
+            STATE.performance.supervisedCoursesApproved++;
+            STATE.performance.panelRowsApproved++;
             markSubtask(1);
             showFeedback('correct', `Course ${label} quality gate approved — crew released to backfill.`);
             qaWrap.innerHTML = '<div class="step-instruction" style="color:#27ae60;">✓ Hold point approved — three-layer reinforcement and compaction cycle underway</div>';
@@ -2119,6 +2220,9 @@ function makeSupervisedCourseHandler(c) {
           } else {
             braces.hideAll();
             progressBar.style.width = '100%';
+            STATE.performance.reinforcementLayers += REINFORCEMENT_LAYERS_PER_COURSE;
+            STATE.performance.soilLiftsPlaced += SOIL_LIFTS_PER_COURSE;
+            STATE.performance.compactionPasses += SOIL_LIFTS_PER_COURSE;
             markSubtask(2);
             setProgress(`Course ${label} complete — 3 reinforcement layers and 3 compacted lifts accepted`, 100);
             showFeedback('correct', `Course ${label} three-layer production cycle completed under your supervision.`);
@@ -2247,7 +2351,6 @@ const STEP_HANDLERS = [
       const ss = STATE.stepState;
       ss.placed = 0;
       ss.total = 3;
-      ss.demoStarted = false;
 
       const stakePositions = [
         new THREE.Vector3(WALL_X0, 0.01, PANEL_Z1),
@@ -2294,11 +2397,8 @@ const STEP_HANDLERS = [
       });
 
       function triggerDemo(i) {
-        if (rings[i].userData.placed || ss.demoStarted) return;
-        ss.demoStarted = true;
-        ab.style.pointerEvents = 'none';
+        if (rings[i].userData.placed) return;
         placeStake(i);
-        autoCompleteRest(i);
       }
 
       function placeStake(i) {
@@ -2332,16 +2432,8 @@ const STEP_HANDLERS = [
         showFeedback('correct', `Stake placed — ${labels[i]}!`);
 
         if (ss.placed >= ss.total) {
-          showFeedback('correct', 'Wall alignment and reinforced-zone footprint set out!');
-          safeTimeout(() => completeStep(), 1200);
+          showFeedback('correct', 'Wall alignment and reinforced-zone footprint set out. Request inspection.');
         }
-      }
-
-      function autoCompleteRest(demoIndex) {
-        const rest = [0, 1, 2].filter(idx => idx !== demoIndex);
-        rest.forEach((i, order) => {
-          safeTimeout(() => placeStake(i), 400 * (order + 1));
-        });
       }
 
       function markItemDone(i) {
@@ -2351,7 +2443,7 @@ const STEP_HANDLERS = [
       }
 
       const ab = DOM.actionBar();
-      ab.innerHTML = '<div class="step-instruction">Click one stake point to mark the alignment — the rest will follow the same way</div>';
+      ab.innerHTML = '<div class="step-instruction">Place all three stakes defining the face and reinforced-zone footprint, then request inspection.</div>';
 
       const items = [];
       labels.forEach((label, i) => {
@@ -2361,6 +2453,15 @@ const STEP_HANDLERS = [
         items.push(item);
         ab.appendChild(item);
       });
+      ab.appendChild(makeBtn('📍 Inspect MSE Footprint', 'btn btn-secondary', () => {
+        if (ss.placed < ss.total) {
+          STATE.performance.layoutErrors++;
+          penalize(`Layout inspection failed: ${ss.total - ss.placed} footprint stake(s) are missing.`);
+          return;
+        }
+        showFeedback('correct', 'MSE footprint inspection passed: wall face and full strip length are established.');
+        completeStep();
+      }));
     },
     cleanup() {}
   },
@@ -2436,9 +2537,10 @@ const STEP_HANDLERS = [
           ss.digging = false;
           if (digInterval) { clearInterval(digInterval); digInterval = null; }
           trench.scale.y = 1;
+          STATE.performance.excavationDepth = maxDepth;
           markSubtask(0);
-          showFeedback('correct', 'Subgrade excavated across the full reinforced-zone footprint!');
-          safeTimeout(() => completeStep(), 1000);
+          showFeedback('correct', 'Subgrade excavated across the full reinforced-zone footprint. Request inspection.');
+          digBtn.disabled = true;
         }
       }
 
@@ -2452,6 +2554,15 @@ const STEP_HANDLERS = [
       digBtn.addEventListener('mouseleave', () => { ss.digging = false; if (digInterval) { clearInterval(digInterval); digInterval = null; } });
 
       ab.appendChild(digBtn);
+      ab.appendChild(makeBtn('📏 Inspect Reinforced-Zone Subgrade', 'btn btn-secondary', () => {
+        if (ss.depthPct < 100) {
+          STATE.performance.excavationFailedInspections++;
+          penalize(`Subgrade inspection failed: excavation is only ${Math.round(ss.depthPct)}% complete.`);
+          return;
+        }
+        showFeedback('correct', `Subgrade inspection passed at ${maxDepth.toFixed(1)}m across the full reinforced zone.`);
+        completeStep();
+      }));
     },
     cleanup() {
       STATE.stepState.digging = false;
@@ -2512,6 +2623,7 @@ const STEP_HANDLERS = [
         if (fillPct >= 100) {
           pouring = false;
           if (iv) { clearInterval(iv); iv = null; }
+          STATE.performance.levelingPadComplete = true;
           markSubtask(0);
           showFeedback('correct', 'Leveling pad poured along the full wall alignment!');
           pourBtn.disabled = true;
@@ -2555,13 +2667,18 @@ const STEP_HANDLERS = [
         addCopingMesh();
         markSubtask(0);
         showFeedback('correct', 'Coping cap placed along the crest.');
-        gradeBtn.disabled = false;
       });
       ab.appendChild(copeBtn);
 
       const gradeBtn = makeBtn('Grade Crest to Finish', 'btn-primary', () => {
-        if (ss.graded || !ss.coped) return;
+        if (ss.graded) return;
+        if (!ss.coped) {
+          STATE.performance.crestSequenceErrors++;
+          penalize('Install the coping cap before grading the crest against its finished edge.');
+          return;
+        }
         ss.graded = true;
+        STATE.performance.crestGraded = true;
         gradeBtn.disabled = true;
         const crestDepth = RAMP_Z1 - PANEL_Z1 + 0.2;
         const cap = new THREE.Mesh(
@@ -2575,7 +2692,6 @@ const STEP_HANDLERS = [
         showFeedback('correct', 'Crest graded to shed water away from the wall face.');
         safeTimeout(() => completeStep(), 1200);
       });
-      gradeBtn.disabled = true;
       ab.appendChild(gradeBtn);
     },
     cleanup() {}
@@ -2608,21 +2724,26 @@ const STEP_HANDLERS = [
         STATE.stepState.compacting = true;
         safeTimeout(() => { STATE.stepState.compacting = false; }, 700);
         markSubtask(0);
+        STATE.performance.roadSubbaseCompacted = true;
         showFeedback('correct', 'Upper-road subbase compacted over the reinforced soil mass.');
-        paveBtn.disabled = false;
       });
       ab.appendChild(subBtn);
 
       const paveBtn = makeBtn('Pave Asphalt Surface', 'btn-primary', () => {
-        if (ss.paved || !ss.subbase) return;
+        if (ss.paved) return;
+        if (!ss.subbase) {
+          STATE.performance.roadSequenceErrors++;
+          penalize('Compact and accept the upper-road subbase before placing asphalt.');
+          return;
+        }
         ss.paved = true;
+        STATE.performance.roadwayPaved = true;
         paveBtn.disabled = true;
         addPavementMesh();
         markSubtask(1);
-        showFeedback('correct', 'Upper roadway paved and opened across the completed wall alignment.');
+        showFeedback('correct', 'Upper roadway paved and ready for commissioning. It remains closed pending final inspection.');
         safeTimeout(() => completeStep(), 1200);
       });
-      paveBtn.disabled = true;
       ab.appendChild(paveBtn);
     },
     cleanup() { STATE.stepState.compacting = false; }
@@ -2635,12 +2756,30 @@ const STEP_HANDLERS = [
       ss.checked = 0;
       ss.scores = [];
 
+      const perf = STATE.performance;
+      const clampQuality = value => Math.max(55, Math.min(100, Math.round(value)));
+      const designDepth = TOE_GRADE_Y - SUBGRADE_Y;
+      const checkScores = [
+        clampQuality(100 - perf.layoutErrors * 10 - perf.panelSequenceErrors * 5 - (3 - perf.panelRowsApproved) * 12),
+        clampQuality(55 + perf.reinforcementLayers * 5 - perf.reinforcementSequenceErrors * 4),
+        clampQuality(55 + perf.compactionPasses * 5 - perf.supervisorGateErrors * 5),
+        clampQuality((perf.crestGraded ? 100 : 55) - perf.crestSequenceErrors * 8),
+        clampQuality((perf.excavationDepth >= designDepth && perf.levelingPadComplete && perf.roadSubbaseCompacted && perf.roadwayPaved ? 100 : 60) -
+          perf.excavationFailedInspections * 6 - perf.roadSequenceErrors * 8)
+      ];
+      const checkEvidence = [
+        `${perf.panelRowsApproved}/3 panel rows approved; ${perf.layoutErrors} layout and ${perf.panelSequenceErrors} panel-sequence error(s).`,
+        `${perf.reinforcementLayers}/9 strip layers connected; ${perf.reinforcementSequenceErrors} sequencing error(s).`,
+        `${perf.compactionPasses}/9 lift compaction passes; ${perf.supervisorGateErrors} hold-point error(s).`,
+        `${perf.crestGraded ? 'Crest graded to shed water' : 'Crest grading record incomplete'}; ${perf.crestSequenceErrors} sequencing error(s).`,
+        `${perf.excavationDepth.toFixed(1)}m subgrade; pad ${perf.levelingPadComplete ? 'complete' : 'incomplete'}; subbase ${perf.roadSubbaseCompacted ? 'accepted' : 'incomplete'}; pavement ${perf.roadwayPaved ? 'complete' : 'incomplete'}.`
+      ];
+
       addSubgradeFill();
       for (let k = 0; k < N_COURSES; k++) rebuildCourseFull(k);
       addCopingMesh();
       addPavementMesh();
-      markSubtask(0);
-      showFeedback('correct', 'Upper road opened — live traffic is now supported by the reinforced soil structure.');
+      showFeedback('info', 'Controlled commissioning traffic is active. Public opening remains pending final sign-off.');
 
       const checkPositions = [
         new THREE.Vector3(WALL_X0 + 1,   WALL_TOP_Y + 0.9, PANEL_Z1 / 2),
@@ -2651,7 +2790,7 @@ const STEP_HANDLERS = [
       ];
 
       const ab = DOM.actionBar();
-      ab.innerHTML = '<div class="step-instruction">Road open above — inspect the MSE system supporting live traffic</div>';
+      ab.innerHTML = '<div class="step-instruction">Inspect the MSE system under controlled commissioning traffic</div>';
 
       checkPositions.forEach((pos, i) => {
         const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), MAT.diamondBlue.clone());
@@ -2659,47 +2798,60 @@ const STEP_HANDLERS = [
         addStep(m);
         create3DLabel(m, FINAL_CHECKS[i].label, '');
 
-        clickables3D.push({
-          mesh: m,
-          pulse: true,
-          phase: i * 1.1,
-          onHit() {
-            if (m.userData.passed) return;
-            m.userData.passed = true;
-            m.material.color.set(0x4caf50);
-            m.material.emissive.set(0x2e7d32);
-            ss.checked++;
+        function inspectPoint() {
+          if (m.userData.passed) return;
+          m.userData.passed = true;
+          ss.checked++;
 
-            const score = 90 + Math.floor(Math.random() * 11);
-            ss.scores.push(score);
-            const chk = FINAL_CHECKS[i];
+          const score = checkScores[i];
+          const passed = score >= 80;
+          m.material.color.set(passed ? 0x4caf50 : 0xc0392b);
+          m.material.emissive.set(passed ? 0x2e7d32 : 0x7b241c);
+          ss.scores.push(score);
+          const chk = FINAL_CHECKS[i];
 
-            show3DPopup(m,
-              `<strong>${chk.label}</strong><span style="color:#f5a623;font-weight:700;">${score}%</span><span style="font-size:.7rem;opacity:.8;">${chk.note}</span>`,
-              2200
-            );
-            markSubtask(1);
-            showFeedback('correct', `${chk.label}: ${score}%`);
+          item.classList.add('placed');
+          item.innerHTML += `<div style="color:${passed ? 'var(--green-ok)' : '#e74c3c'};font-size:.8rem;margin-top:2px;">${score}% ${passed ? 'PASS' : 'REVIEW'}</div>`;
+          show3DPopup(m,
+            `<strong>${chk.label}</strong><span style="color:#f5a623;font-weight:700;">${score}%</span><span style="font-size:.7rem;opacity:.8;">${checkEvidence[i]}</span>`,
+            3000
+          );
+          markSubtask(1);
+          showFeedback(passed ? 'correct' : 'wrong', `${chk.label}: ${score}% — ${passed ? 'PASS' : 'remediation required'}`);
 
-            if (ss.checked === FINAL_CHECKS.length) {
-              const avg = Math.round(ss.scores.reduce((a, b) => a + b, 0) / ss.scores.length);
-              safeTimeout(() => {
-                ab.innerHTML = '';
-                if (avg >= 80) {
+          if (ss.checked === FINAL_CHECKS.length) {
+            const avg = Math.round(ss.scores.reduce((a, b) => a + b, 0) / ss.scores.length);
+            safeTimeout(() => {
+              ab.innerHTML = '';
+              if (avg >= 80) {
+                markSubtask(2);
+                ab.appendChild(el('div', 'step-instruction', `Average score ${avg}% — PASS.`));
+                ab.appendChild(makeBtn('📝 Sign Off Construction', 'btn btn-green', () => {
+                  markSubtask(0);
+                  markSubtask(3);
+                  completeStep();
+                }));
+                showFeedback('correct', `Final inspection passed at ${avg}%. Sign off to finish.`);
+              } else {
+                ab.appendChild(el('div', 'step-instruction', `Average score ${avg}% — below 80% threshold.`));
+                ab.appendChild(makeBtn('🛠️ Complete Final Remediation', 'btn btn-danger', () => {
+                  STATE.performance.correctiveWorkCompleted = true;
+                  markSubtask(0);
                   markSubtask(2);
                   markSubtask(3);
-                  ab.appendChild(el('div', 'step-instruction', `Average score ${avg}% — PASS. Construction signed off.`));
-                  showFeedback('correct', `Final inspection passed at ${avg}%!`);
-                  safeTimeout(() => completeStep(), 1500);
-                } else {
-                  ab.appendChild(el('div', 'step-instruction', `Average score ${avg}% — below 80% threshold.`));
-                  showFeedback('wrong', `Inspection average ${avg}% did not meet the 80% threshold.`);
-                  safeTimeout(() => completeStep(), 1500);
-                }
-              }, 800);
-            }
+                  safeTimeout(completeStep, 700);
+                }));
+                showFeedback('wrong', `Inspection average ${avg}% did not meet the 80% threshold.`);
+              }
+            }, 800);
           }
-        });
+        }
+
+        clickables3D.push({ mesh: m, pulse: true, phase: i * 1.1, onHit: inspectPoint });
+        const item = el('div', 'panel-item');
+        item.innerHTML = `<div class="item-icon">🔍</div><div class="item-label">Inspect ${FINAL_CHECKS[i].label}</div>`;
+        item.addEventListener('click', inspectPoint);
+        ab.appendChild(item);
       });
     },
     cleanup() {}
