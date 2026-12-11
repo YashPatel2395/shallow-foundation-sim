@@ -739,6 +739,8 @@ body {
   display: flex;
   gap: 4px;
   align-items: center;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .nav-btn {
@@ -764,6 +766,18 @@ body {
   background: rgba(245,166,35,0.15);
   border-color: rgba(245,166,35,0.5);
 }
+.nav-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #f5a623;
+  border-color: rgba(245,166,35,0.45);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.nav-feedback:hover { color: #112640; background: #f5a623; border-color: #f5a623; }
+.nav-feedback:focus-visible,
+.feedback-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ══════════════════════════════════════════════════════════════
    DASHBOARD — HERO
@@ -1086,6 +1100,55 @@ body {
 /* ══════════════════════════════════════════════════════════════
    DASHBOARD FOOTER
 ══════════════════════════════════════════════════════════════ */
+#dashboard-feedback {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 12px 48px 32px;
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: linear-gradient(115deg, #102943 0%, #1a3a5c 100%);
+  box-shadow: 0 12px 28px rgba(13,31,54,0.14);
+  color: #fff;
+}
+.feedback-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 14px;
+  background: rgba(245,166,35,0.15);
+  color: #f5a623;
+  font-size: 1.7rem;
+}
+.feedback-copy { flex: 1; min-width: 0; }
+.feedback-eyebrow {
+  color: #f5a623;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#dashboard-feedback-title { margin: 5px 0 7px; font-size: 1.35rem; line-height: 1.25; }
+.feedback-copy p { margin: 0; color: rgba(255,255,255,.78); font-size: .9rem; line-height: 1.5; }
+.feedback-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: #f5a623;
+  color: #112640;
+  font-size: .86rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .15s, transform .15s;
+}
+.feedback-cta:hover { background: #ffbc4a; transform: translateY(-2px); }
+
 #dashboard-footer {
   padding: 28px 48px;
   text-align: center;
@@ -1347,13 +1410,17 @@ body {
 /* ══════════════════════════════════════════════════════════════
    RESPONSIVE — collapse navbar title on small screens
 ══════════════════════════════════════════════════════════════ */
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   #nav-title { display: none; }
+}
+
+@media (max-width: 900px) {
   #dashboard-title { font-size: 2rem; }
   #chapter-cards { grid-template-columns: 1fr; }
   #dashboard-hero { flex-direction: column; padding: 36px 24px 32px; }
   #dashboard-chapters { padding: 28px 24px 16px; }
   .cs-body { grid-template-columns: 1fr; }
+  #dashboard-feedback { margin: 12px 24px 28px; flex-wrap: wrap; }
 }
 
 @media (max-width: 700px) {
@@ -1374,7 +1441,7 @@ body {
   }
   #nav-brand { display: none; }
   #nav-links {
-    width: 100%;
+    flex: 1;
     max-width: 100%;
     gap: 2px;
     overflow-x: auto;
@@ -1386,6 +1453,9 @@ body {
     font-size: .68rem;
     flex: 0 0 auto;
   }
+  .nav-feedback { padding: 6px 8px; font-size: .68rem; }
+  #dashboard-feedback { padding: 22px; gap: 14px; }
+  .feedback-cta { width: 100%; }
 
   .view-section,
   #shallowSimView {
